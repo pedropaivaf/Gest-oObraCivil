@@ -1,0 +1,304 @@
+@page "/projects/{Id:int}"
+@using GestaoObraCivilBlazor.Models
+@inject ApplicationDbContext Db
+@inject NavigationManager Nav
+
+<AuthorizeView>
+    <Authorized>
+        @if (_loading)
+        {
+            <p>Carregando detalhes da obra...</p>
+        }
+        else if (_project is null)
+        {
+            <p>Obra não encontrada.</p>
+        }
+        else
+        {
+            <h2>@_project!.Name</h2>
+            <p>@_project!.Client</p>
+            <p>@_project!.Location</p>
+            <p>Início: @_project!.StartDate?.ToString("d") | Fim Previsto: @_project!.EndDatePlanned?.ToString("d")</p>
+
+            <h4>Resumo</h4>
+            <p>Progresso: @_project!.PercentComplete.ToString("0.##")%</p>
+            <p>Orçamento Previsto: @_project!.BudgetPlanned.ToString("C")</p>
+            <p>Gastos: @_project!.Expenses.Sum(e => e.Amount).ToString("C")</p>
+
+            <hr />
+            <h4>Tarefas</h4>
+            <button class="btn btn-sm btn-primary mb-2" @onclick="() => _showTaskForm = true">Nova Tarefa</button>
+            @if (_showTaskForm)
+            {
+                <EditForm Model="_newTask" OnValidSubmit="CreateTask">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div class="mb-2">
+                        <label class="form-label">Título</label>
+                        <InputText class="form-control" @bind-Value="_newTask.Title" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Início Previsto</label>
+                        <InputDate class="form-control" @bind-Value="_newTask.StartPlanned" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Fim Previsto</label>
+                        <InputDate class="form-control" @bind-Value="_newTask.EndPlanned" />
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm">Salvar</button>
+                    <button type="button" class="btn btn-secondary btn-sm ms-2" @onclick="() => _showTaskForm = false">Cancelar</button>
+                </EditForm>
+                <hr />
+            }
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Título</th>
+                        <th>Status</th>
+                        <th>Início Prev.</th>
+                        <th>Fim Prev.</th>
+                        <th>Concluído (%)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in _project!.Tasks)
+                    {
+                        <tr>
+                            <td>@t.Title</td>
+                            <td>@t.Status</td>
+                            <td>@t.StartPlanned?.ToString("d")</td>
+                            <td>@t.EndPlanned?.ToString("d")</td>
+                            <td><InputNumber class="form-control form-control-sm" @bind-Value="t.PercentComplete" step="1" min="0" max="100" />%</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <button class="btn btn-primary" @onclick="SaveTasks">Salvar Alterações de Tarefas</button>
+
+            <hr />
+            <h4>Despesas</h4>
+            <button class="btn btn-sm btn-primary mb-2" @onclick="() => _showExpenseForm = true">Lançar Despesa</button>
+            @if (_showExpenseForm)
+            {
+                <EditForm Model="_newExpense" OnValidSubmit="CreateExpense">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div class="mb-2">
+                        <label class="form-label">Categoria</label>
+                        <InputText class="form-control" @bind-Value="_newExpense.Category" />
+                    </div>
+                        <div class="mb-2">
+                            <label class="form-label">Valor</label>
+                            <InputNumber class="form-control" @bind-Value="_newExpense.Amount" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Data</label>
+                            <InputDate class="form-control" @bind-Value="_newExpense.Date" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Nota/Observação</label>
+                            <InputText class="form-control" @bind-Value="_newExpense.Notes" />
+                        </div>
+                        <button type="submit" class="btn btn-success btn-sm">Salvar</button>
+                        <button type="button" class="btn btn-secondary btn-sm ms-2" @onclick="() => _showExpenseForm = false">Cancelar</button>
+                </EditForm>
+                <hr />
+            }
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Categoria</th>
+                        <th>Valor</th>
+                        <th>Data</th>
+                        <th>Observação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in _project!.Expenses.OrderByDescending(e => e.Date))
+                    {
+                        <tr>
+                            <td>@e.Category</td>
+                            <td>@e.Amount.ToString("C")</td>
+                            <td>@e.Date.ToString("d")</td>
+                            <td>@e.Notes</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <hr />
+            <h4>Diário de Obra</h4>
+            <button class="btn btn-sm btn-primary mb-2" @onclick="() => _showLogForm = true">Novo Registro</button>
+            @if (_showLogForm)
+            {
+                <EditForm Model="_newLog" OnValidSubmit="CreateLog">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div class="mb-2">
+                        <label>Data</label>
+                        <InputDate class="form-control" @bind-Value="_newLog.Date" />
+                    </div>
+                    <div class="mb-2">
+                        <label>Texto</label>
+                        <InputTextArea class="form-control" @bind-Value="_newLog.Text" />
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm">Salvar</button>
+                    <button type="button" class="btn btn-secondary btn-sm ms-2" @onclick="() => _showLogForm = false">Cancelar</button>
+                </EditForm>
+                <hr />
+            }
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Data</th>
+                        <th>Autor</th>
+                        <th>Texto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in _project!.DailyLogs.OrderByDescending(l => l.Date))
+                    {
+                        <tr>
+                            <td>@d.Date.ToString("d")</td>
+                            <td>@d.AuthorId</td>
+                            <td>@d.Text</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <hr />
+            <h4>Documentos</h4>
+            <button class="btn btn-sm btn-primary mb-2" @onclick="() => _showDocForm = true">Enviar Documento</button>
+            @if (_showDocForm)
+            {
+                <EditForm Model="_newDocument" OnValidSubmit="CreateDocument">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div class="mb-2">
+                        <label>Nome</label>
+                        <InputText class="form-control" @bind-Value="_newDocument.Name" />
+                    </div>
+                    <div class="mb-2">
+                        <label>Tipo</label>
+                        <InputText class="form-control" @bind-Value="_newDocument.Type" />
+                    </div>
+                    <div class="mb-2">
+                        <label>URL do arquivo (Blob)</label>
+                        <InputText class="form-control" @bind-Value="_newDocument.BlobUrl" />
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm">Salvar</button>
+                    <button type="button" class="btn btn-secondary btn-sm ms-2" @onclick="() => _showDocForm = false">Cancelar</button>
+                </EditForm>
+                <hr />
+            }
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Nome</th>
+                        <th>Tipo</th>
+                        <th>Versão</th>
+                        <th>Enviado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var doc in _project!.Documents.OrderByDescending(d => d.UploadedAt))
+                    {
+                        <tr>
+                            <td>@doc.Name</td>
+                            <td>@doc.Type</td>
+                            <td>@doc.Version</td>
+                            <td>@doc.UploadedAt.ToString("g")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <p>Você precisa estar logado para acessar os detalhes da obra.</p>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Project? _project;
+    private bool _loading = true;
+    private bool _showTaskForm = false;
+    private bool _showExpenseForm = false;
+    private bool _showLogForm = false;
+    private bool _showDocForm = false;
+    private TaskItem _newTask = new();
+    private Expense _newExpense = new() { Date = DateTime.UtcNow };
+    private DailyLog _newLog = new();
+    private Document _newDocument = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadProject();
+    }
+
+    private async Task LoadProject()
+    {
+        _loading = true;
+        _project = await Db.Projects
+            .Include(p => p.Tasks)
+            .Include(p => p.Expenses)
+            .Include(p => p.DailyLogs)
+            .Include(p => p.Documents)
+            .FirstOrDefaultAsync(p => p.Id == Id);
+        if (_project != null)
+        {
+            _project.PercentComplete = _project.Tasks.Count == 0 ? 0 : _project.Tasks.Average(t => t.PercentComplete);
+        }
+        _loading = false;
+    }
+
+    private async Task CreateTask()
+    {
+        _newTask.ProjectId = Id;
+        Db.Tasks.Add(_newTask);
+        await Db.SaveChangesAsync();
+        _newTask = new TaskItem();
+        _showTaskForm = false;
+        await LoadProject();
+    }
+
+    private async Task SaveTasks()
+    {
+        await Db.SaveChangesAsync();
+        await LoadProject();
+    }
+
+    private async Task CreateExpense()
+    {
+        _newExpense.ProjectId = Id;
+        Db.Expenses.Add(_newExpense);
+        await Db.SaveChangesAsync();
+        _newExpense = new Expense { Date = DateTime.UtcNow };
+        _showExpenseForm = false;
+        await LoadProject();
+    }
+
+    private async Task CreateLog()
+    {
+        _newLog.ProjectId = Id;
+        // AuthorId: can use the logged-in user id via authentication state, but simplified here
+        Db.DailyLogs.Add(_newLog);
+        await Db.SaveChangesAsync();
+        _newLog = new DailyLog { Date = DateTime.UtcNow };
+        _showLogForm = false;
+        await LoadProject();
+    }
+
+    private async Task CreateDocument()
+    {
+        _newDocument.ProjectId = Id;
+        _newDocument.UploadedAt = DateTime.UtcNow;
+        Db.Documents.Add(_newDocument);
+        await Db.SaveChangesAsync();
+        _newDocument = new Document();
+        _showDocForm = false;
+        await LoadProject();
+    }
+}

@@ -1,0 +1,96 @@
+@page "/"
+@inject ApplicationDbContext Db
+@inject NavigationManager Navigation
+
+<h1>Dashboard</h1>
+
+<AuthorizeView>
+    <Authorized>
+        @if (_loading)
+        {
+            <p>Carregando...</p>
+        }
+        else
+        {
+            <div class="row g-3 mb-4">
+                <div class="col-md-3 col-sm-6">
+                    <div class="card text-bg-light h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Obras Ativas</h5>
+                            <p class="display-5 fw-bold">@_activeProjects</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-sm-6">
+                    <div class="card text-bg-light h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">% Médio Concluído</h5>
+                            <p class="display-5 fw-bold">@_averagePercentComplete.ToString("0.##")%</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-sm-6">
+                    <div class="card text-bg-light h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Tarefas Atrasadas</h5>
+                            <p class="display-5 fw-bold">@_lateTasks</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 col-sm-6">
+                    <div class="card text-bg-light h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">Variação de Custo Média</h5>
+                            <p class="display-5 fw-bold">@(_averageCostVariance >= 0 ? "+" : "-")@Math.Abs(_averageCostVariance).ToString("0.##")%</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <h3 class="mt-4">Próximas ações</h3>
+            <ul class="list-group">
+                <li class="list-group-item" @onclick="() => Navigation.NavigateTo("/projects")">
+                    Ver obras
+                </li>
+                <li class="list-group-item" @onclick="() => Navigation.NavigateTo("/costs")">
+                    Lançar despesa
+                </li>
+                <li class="list-group-item" @onclick="() => Navigation.NavigateTo("/diary")">
+                    Registrar diário de obra
+                </li>
+            </ul>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <p>Você precisa fazer login para ver o dashboard.</p>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private bool _loading = true;
+    private int _activeProjects;
+    private double _averagePercentComplete;
+    private int _lateTasks;
+    private double _averageCostVariance;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Simples cálculo das métricas.
+        var projects = await Db.Projects.Include(p => p.Tasks).Include(p => p.Expenses).Include(p => p.BudgetItems).ToListAsync();
+        _activeProjects = projects.Count;
+        if (projects.Count > 0)
+        {
+            _averagePercentComplete = projects.Average(p => p.Tasks.Count == 0 ? 0 : p.Tasks.Average(t => t.PercentComplete));
+            // Tarefas atrasadas: planejadas para terminar no passado e não concluídas
+            _lateTasks = Db.Tasks.Count(t => t.EndPlanned < DateTime.UtcNow && t.Status != "Concluída");
+            // Variação de custo média: (Real - Prev) / Prev per project
+            var variances = projects.Select(p =>
+            {
+                var planned = p.BudgetItems.Sum(b => b.AmountPlanned);
+                var real = p.Expenses.Sum(e => e.Amount);
+                return planned == 0 ? 0 : ((double)(real - planned) / (double)planned) * 100.0;
+            }).ToList();
+            _averageCostVariance = variances.Count > 0 ? variances.Average() : 0;
+        }
+        _loading = false;
+    }
+}

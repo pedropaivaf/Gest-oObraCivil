@@ -1,0 +1,72 @@
+@page "/costs"
+@inject ApplicationDbContext Db
+
+<h2>Custo das Obras</h2>
+
+<AuthorizeView>
+    <Authorized>
+        @if (_loading)
+        {
+            <p>Carregando custos...</p>
+        }
+        else
+        {
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Obra</th>
+                        <th>Previsto</th>
+                        <th>Real</th>
+                        <th>Variação (%)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _summaries)
+                    {
+                        <tr>
+                            <td><a href="/projects/@item.ProjectId">@item.ProjectName</a></td>
+                            <td>@item.Planned.ToString("C")</td>
+                            <td>@item.Real.ToString("C")</td>
+                            <td>@(item.Planned == 0 ? "N/A" : (((item.Real - item.Planned) / item.Planned) * 100.0).ToString("0.##") + "%")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <p>Você precisa de login para ver os custos.</p>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private bool _loading = true;
+    private List<Summary> _summaries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSummaries();
+    }
+
+    private async Task LoadSummaries()
+    {
+        _loading = true;
+        var projects = await Db.Projects.Include(p => p.BudgetItems).Include(p => p.Expenses).ToListAsync();
+        _summaries = projects.Select(p => new Summary
+        {
+            ProjectId = p.Id,
+            ProjectName = p.Name,
+            Planned = p.BudgetItems.Sum(b => b.AmountPlanned),
+            Real = p.Expenses.Sum(e => e.Amount)
+        }).ToList();
+        _loading = false;
+    }
+
+    private class Summary
+    {
+        public int ProjectId { get; set; }
+        public string ProjectName { get; set; } = string.Empty;
+        public decimal Planned { get; set; }
+        public decimal Real { get; set; }
+    }
+}

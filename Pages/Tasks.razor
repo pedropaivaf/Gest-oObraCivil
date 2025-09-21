@@ -1,0 +1,72 @@
+@page "/tasks"
+@inject ApplicationDbContext Db
+
+<h2>Todas as Tarefas</h2>
+
+<AuthorizeView>
+    <Authorized>
+        @if (_loading)
+        {
+            <p>Carregando tarefas...</p>
+        }
+        else
+        {
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Obra</th>
+                        <th>Título</th>
+                        <th>Status</th>
+                        <th>Concluído (%)</th>
+                        <th>Prazo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in _tasks)
+                    {
+                        <tr>
+                            <td>@item.Project?.Name</td>
+                            <td>@item.Title</td>
+                            <td>
+                                <select class="form-select form-select-sm" @bind="item.Status">
+                                    <option>Backlog</option>
+                                    <option>Em andamento</option>
+                                    <option>Concluída</option>
+                                </select>
+                            </td>
+                            <td><InputNumber class="form-control form-control-sm" @bind-Value="item.PercentComplete" step="1" min="0" max="100" />%</td>
+                            <td>@item.EndPlanned?.ToString("d")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <button class="btn btn-primary" @onclick="SaveChanges">Salvar Alterações</button>
+        }
+    </Authorized>
+    <NotAuthorized>
+        <p>Você precisa fazer login para ver as tarefas.</p>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private bool _loading = true;
+    private List<TaskItem> _tasks = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTasks();
+    }
+
+    private async Task LoadTasks()
+    {
+        _loading = true;
+        _tasks = await Db.Tasks.Include(t => t.Project).ToListAsync();
+        _loading = false;
+    }
+
+    private async Task SaveChanges()
+    {
+        await Db.SaveChangesAsync();
+        await LoadTasks();
+    }
+}

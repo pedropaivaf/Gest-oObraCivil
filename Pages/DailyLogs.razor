@@ -1,0 +1,83 @@
+@page "/dailylogs"
+@using GestaoObraCivilBlazor.Data
+@inject ApplicationDbContext Db
+
+<h1>Diário de Obra</h1>
+
+<div class="form-group">
+    <label>Selecione a Obra</label>
+    <select class="form-control" @bind="selectedProjectId" @onchange="OnProjectChanged">
+        <option value="0">-- selecione --</option>
+        @foreach (var prj in projects)
+        {
+            <option value="@prj.Id">@prj.Name</option>
+        }
+    </select>
+</div>
+
+@if (selectedProject != null)
+{
+    <EditForm Model="newLog" OnValidSubmit="CreateLog">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+        <InputHidden @bind-Value="newLog.ProjectId" />
+        <div class="form-group">
+            <label>Texto</label>
+            <InputTextArea class="form-control" @bind-Value="newLog.Text" />
+        </div>
+        <button type="submit" class="btn btn-primary">Registrar</button>
+    </EditForm>
+    <hr />
+    <h4>Registros</h4>
+    <ul class="list-group">
+        @foreach (var log in selectedProject.DailyLogs.OrderByDescending(l => l.Date))
+        {
+            <li class="list-group-item">
+                <strong>@log.Date.ToString("dd/MM/yyyy")</strong> - @log.Text
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private List<Project> projects = new();
+    private int selectedProjectId;
+    private Project? selectedProject;
+    private DailyLog newLog = new();
+
+    protected override void OnInitialized()
+    {
+        projects = Db.Projects.Include(p => p.DailyLogs).ToList();
+    }
+
+    private void OnProjectChanged(ChangeEventArgs e)
+    {
+        selectedProject = projects.FirstOrDefault(p => p.Id == selectedProjectId);
+        if (selectedProject != null)
+        {
+            newLog = new DailyLog
+            {
+                ProjectId = selectedProject.Id,
+                Date = DateTime.UtcNow.Date
+            };
+        }
+    }
+
+    private void CreateLog()
+    {
+        if (selectedProject == null) return;
+        Db.DailyLogs.Add(newLog);
+        Db.SaveChanges();
+        selectedProject.DailyLogs.Add(newLog);
+        newLog = new DailyLog { ProjectId = selectedProject.Id, Date = DateTime.UtcNow.Date };
+    }
+}
+
+<style>
+.form-group {
+    margin-bottom: 0.5rem;
+}
+.list-group-item {
+    padding: 0.5rem 0.75rem;
+}
+</style>

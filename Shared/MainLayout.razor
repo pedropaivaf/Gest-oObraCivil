@@ -1,0 +1,30 @@
+@inherits LayoutComponentBase
+
+<div class="d-flex flex-column min-vh-100">
+    <header class="navbar navbar-expand navbar-light bg-light shadow-sm">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="">Gestão de Obra Civil</a>
+            <div class="d-flex ms-auto">
+                <AuthorizeView>
+                    <Authorized>
+                        <span class="navbar-text me-3">Olá, @context.User.Identity?.Name</span>
+                        <a class="btn btn-link" href="Identity/Account/Manage">Conta</a>
+                        <a class="btn btn-link" href="Identity/Account/Logout">Sair</a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="btn btn-link" href="Identity/Account/Login">Login</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </div>
+    </header>
+    <div class="container-fluid flex-grow-1 d-flex">
+        <NavMenu class="bg-light" />
+        <main class="flex-grow-1 p-3">
+            @Body
+        </main>
+    </div>
+    <footer class="bg-light text-center text-muted py-2">
+        <small>&copy; @(DateTime.Now.Year) Gestão de Obra Civil</small>
+    </footer>
+</div>

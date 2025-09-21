@@ -1,0 +1,98 @@
+@page "/documents"
+@using GestaoObraCivilBlazor.Data
+@inject ApplicationDbContext Db
+
+<h1>Documentos / Plantas</h1>
+
+<div class="form-group">
+    <label>Selecione a Obra</label>
+    <select class="form-control" @bind="selectedProjectId" @onchange="OnProjectChanged">
+        <option value="0">-- selecione --</option>
+        @foreach (var prj in projects)
+        {
+            <option value="@prj.Id">@prj.Name</option>
+        }
+    </select>
+</div>
+
+@if (selectedProject != null)
+{
+    <EditForm Model="newDocument" OnValidSubmit="CreateDocument">
+        <DataAnnotationsValidator />
+        <div class="form-group">
+            <label>Nome</label>
+            <InputText class="form-control" @bind-Value="newDocument.Name" />
+        </div>
+        <div class="form-group">
+            <label>Tipo</label>
+            <InputText class="form-control" @bind-Value="newDocument.Type" placeholder="PDF, DWG, Imagem" />
+        </div>
+        <div class="form-group">
+            <label>URL (Blob)</label>
+            <InputText class="form-control" @bind-Value="newDocument.BlobUrl" />
+            <small class="form-text text-muted">Insira o URL do arquivo no Blob (placeholder).</small>
+        </div>
+        <button type="submit" class="btn btn-primary">Adicionar</button>
+    </EditForm>
+    <hr />
+    <h4>Documentos</h4>
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Tipo</th>
+                <th>Versão</th>
+                <th>Carregado Em</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var doc in selectedProject.Documents.OrderByDescending(d => d.UploadedAt))
+            {
+                <tr>
+                    <td>@doc.Name</td>
+                    <td>@doc.Type</td>
+                    <td>@doc.Version</td>
+                    <td>@doc.UploadedAt.ToString("dd/MM/yyyy")</td>
+                    <td><a href="@doc.BlobUrl" target="_blank">Abrir</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Project> projects = new();
+    private int selectedProjectId;
+    private Project? selectedProject;
+    private Document newDocument = new();
+
+    protected override void OnInitialized()
+    {
+        projects = Db.Projects.Include(p => p.Documents).ToList();
+    }
+
+    private void OnProjectChanged(ChangeEventArgs e)
+    {
+        selectedProject = projects.FirstOrDefault(p => p.Id == selectedProjectId);
+        if (selectedProject != null)
+        {
+            newDocument = new Document { ProjectId = selectedProject.Id, Version = 1, UploadedAt = DateTime.UtcNow };
+        }
+    }
+
+    private void CreateDocument()
+    {
+        if (selectedProject is null) return;
+        Db.Documents.Add(newDocument);
+        Db.SaveChanges();
+        selectedProject.Documents.Add(newDocument);
+        newDocument = new Document { ProjectId = selectedProject.Id, Version = 1, UploadedAt = DateTime.UtcNow };
+    }
+}
+
+<style>
+.form-group {
+    margin-bottom: 0.5rem;
+}
+</style>

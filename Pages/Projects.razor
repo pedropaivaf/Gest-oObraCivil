@@ -1,0 +1,112 @@
+@page "/projects"
+@using GestaoObraCivilBlazor.Models
+@inject ApplicationDbContext Db
+
+<h2>Obras</h2>
+
+<AuthorizeView>
+    <Authorized>
+        <button class="btn btn-primary mb-3" @onclick="() => _showCreateForm = true">Nova obra</button>
+
+        @if (_showCreateForm)
+        {
+            <EditForm Model="_newProject" OnValidSubmit="CreateProject">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="mb-3">
+                    <label class="form-label">Nome</label>
+                    <InputText class="form-control" @bind-Value="_newProject.Name" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Cliente</label>
+                    <InputText class="form-control" @bind-Value="_newProject.Client" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Local</label>
+                    <InputText class="form-control" @bind-Value="_newProject.Location" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Data Início</label>
+                    <InputDate class="form-control" @bind-Value="_newProject.StartDate" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Data Fim Prevista</label>
+                    <InputDate class="form-control" @bind-Value="_newProject.EndDatePlanned" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Orçamento Previsto</label>
+                    <InputNumber class="form-control" @bind-Value="_newProject.BudgetPlanned" />
+                </div>
+                <button type="submit" class="btn btn-success">Salvar</button>
+                <button type="button" class="btn btn-secondary ms-2" @onclick="() => _showCreateForm = false">Cancelar</button>
+            </EditForm>
+            <hr />
+        }
+
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Nome</th>
+                    <th>Cliente</th>
+                    <th>Local</th>
+                    <th>Progresso</th>
+                    <th>Prazo</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in _projects)
+                {
+                    <tr>
+                        <td>@p.Name</td>
+                        <td>@p.Client</td>
+                        <td>@p.Location</td>
+                        <td>@p.PercentComplete.ToString("0.##")%</td>
+                        <td>
+                            @if (p.EndDatePlanned.HasValue)
+                            {
+                                @p.EndDatePlanned.Value.ToString("d")
+                            }
+                        </td>
+                        <td>
+                            <a class="btn btn-sm btn-outline-primary" href="/projects/@p.Id">Ver</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </Authorized>
+    <NotAuthorized>
+        <p>Você precisa estar logado para ver as obras.</p>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    private List<Project> _projects = new();
+    private Project _newProject = new();
+    private bool _showCreateForm = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjects();
+    }
+
+    private async Task LoadProjects()
+    {
+        var projects = await Db.Projects.Include(p => p.Tasks).ToListAsync();
+        foreach (var p in projects)
+        {
+            p.PercentComplete = p.Tasks.Count == 0 ? 0 : p.Tasks.Average(t => t.PercentComplete);
+        }
+        _projects = projects;
+    }
+
+    private async Task CreateProject()
+    {
+        Db.Projects.Add(_newProject);
+        await Db.SaveChangesAsync();
+        _newProject = new Project();
+        _showCreateForm = false;
+        await LoadProjects();
+    }
+}
